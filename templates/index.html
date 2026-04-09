@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eco-Collect System Architecture</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --panel-bg: #1e293b;
+            --text: #f8fafc;
+            --text-muted: #94a3b8;
+            --primary: #3b82f6;
+            --success: #10b981;
+            --node-inactive: #334155;
+            --border-radius: 8px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Header & Controls */
+        header {
+            padding: 20px 30px;
+            background-color: var(--panel-bg);
+            border-bottom: 1px solid #334155;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 10;
+        }
+
+        .controls button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: var(--border-radius);
+            cursor: pointer;
+            font-weight: 600;
+            margin-left: 10px;
+            transition: background 0.2s;
+        }
+
+        .controls button:disabled {
+            background-color: var(--node-inactive);
+            cursor: not-allowed;
+            color: var(--text-muted);
+        }
+
+        .controls button:not(:disabled):hover { background-color: #2563eb; }
+
+        /* Step Description Panel */
+        #info-panel {
+            text-align: center;
+            padding: 15px;
+            background-color: #1e293b80;
+            border-bottom: 1px solid #334155;
+            min-height: 80px;
+        }
+
+        #step-title { color: var(--success); font-size: 1.2rem; margin-bottom: 5px; }
+        #step-desc { color: var(--text-muted); }
+
+        /* Diagram Container */
+        #diagram {
+            flex-grow: 1;
+            position: relative;
+            overflow: hidden;
+            background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
+        }
+
+        /* SVG for drawing animated lines */
+        svg {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* Animated Data Flow Line */
+        @keyframes flow {
+            from { stroke-dashoffset: 24; }
+            to { stroke-dashoffset: 0; }
+        }
+
+        .flow-line {
+            stroke: var(--success);
+            stroke-width: 3;
+            fill: none;
+            stroke-dasharray: 12, 12;
+            animation: flow 0.6s linear infinite;
+        }
+
+        /* HTML Nodes */
+        .node {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            background-color: var(--node-inactive);
+            border: 2px solid #475569;
+            padding: 12px 15px;
+            border-radius: var(--border-radius);
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-align: center;
+            color: var(--text-muted);
+            z-index: 2;
+            width: 140px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+
+        .node.active {
+            background-color: #1e3a8a; /* Deep blue */
+            border-color: var(--primary);
+            color: white;
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.6);
+            transform: translate(-50%, -50%) scale(1.05);
+        }
+
+        /* Labels for groupings */
+        .group-label {
+            position: absolute;
+            transform: translateX(-50%);
+            color: #475569;
+            font-weight: bold;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            font-size: 0.8rem;
+            z-index: 0;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div>
+            <h2>Eco-Collect Platform</h2>
+            <p style="color: var(--text-muted); font-size: 0.9rem;">Interactive Architecture Flow</p>
+        </div>
+        <div class="controls">
+            <button id="btn-prev" onclick="changeStep(-1)">❮ Previous</button>
+            <button id="btn-next" onclick="changeStep(1)">Next Step ❯</button>
+        </div>
+    </header>
+
+    <div id="info-panel">
+        <h3 id="step-title">Welcome</h3>
+        <p id="step-desc">Click 'Next Step' to begin the architectural walkthrough.</p>
+    </div>
+
+    <div id="diagram">
+        <svg id="svg-canvas">
+            <defs>
+                <marker id="arrow" viewBox="0 0 10 10" refX="28" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#10b981" />
+                </marker>
+            </defs>
+            <g id="edges-container"></g>
+        </svg>
+        
+        <div id="nodes-container"></div>
+        
+        <div class="group-label" style="left: 15%; top: 3%;">CLIENTS</div>
+        <div class="group-label" style="left: 35%; top: 3%;">GATEWAY</div>
+        <div class="group-label" style="left: 60%; top: 3%;">MICROSERVICES</div>
+        <div class="group-label" style="left: 85%; top: 3%;">DATA & INFRA</div>
+    </div>
+
+    <script>
+        // Define all nodes with X (left) and Y (top) percentage positions
+        const nodes = [
+            // Clients (Left)
+            { id: 'homeowner', label: 'Homeowner App', x: 15, y: 20 },
+            { id: 'agent', label: 'Agent App', x: 15, y: 50 },
+            { id: 'admin', label: 'Admin Dashboard', x: 15, y: 80 },
+
+            // Gateway (Middle-Left)
+            { id: 'gateway', label: 'API Gateway', x: 35, y: 50 },
+
+            // Microservices (Center)
+            { id: 'auth', label: 'Auth Service', x: 55, y: 12 },
+            { id: 'collect', label: 'Collection Service', x: 55, y: 25 },
+            { id: 'pricing', label: 'Pricing Engine', x: 70, y: 25 },
+            { id: 'pickup', label: 'Pickup Assignment', x: 55, y: 38 },
+            { id: 'route', label: 'Route Opt', x: 70, y: 38 },
+            { id: 'notif', label: 'Notification Service', x: 70, y: 50 },
+            { id: 'verify', label: 'Pickup Verification', x: 55, y: 65 },
+            { id: 'payment', label: 'Payment Service', x: 55, y: 78 },
+            { id: 'analytics', label: 'Analytics & Fraud', x: 55, y: 91 },
+
+            // Data & Infra (Right)
+            { id: 'pg', label: 'PostgreSQL', x: 85, y: 15 },
+            { id: 'redis', label: 'Redis Cache', x: 85, y: 28 },
+            { id: 'kafka', label: 'Kafka Event Stream', x: 85, y: 45 },
+            { id: 's3', label: 'S3 Storage', x: 85, y: 65 },
+            { id: 'pay_gw', label: 'Payment Gateway', x: 85, y: 78 },
+            { id: 'hub', label: 'Recycler Hub', x: 85, y: 91 }
+        ];
+
+        // Define the 7 animated steps
+        const steps = [
+            {
+                title: "System Overview",
+                desc: "This is the Eco-Collect microservices architecture. Click 'Next Step' to trace a transaction.",
+                activeNodes: [],
+                activeEdges: []
+            },
+            {
+                title: "Step 1: User Registration",
+                desc: "Homeowner registers via API Gateway. Auth Service stores the profile in PostgreSQL and OTP in Redis.",
+                activeNodes: ['homeowner', 'gateway', 'auth', 'pg', 'redis'],
+                activeEdges: [
+                    ['homeowner', 'gateway'], ['gateway', 'auth'], 
+                    ['auth', 'pg'], ['auth', 'redis']
+                ]
+            },
+            {
+                title: "Step 2: Build Collection",
+                desc: "Homeowner logs items. Collection Service uses Pricing Engine to estimate value and saves to DB.",
+                activeNodes: ['homeowner', 'gateway', 'collect', 'pricing', 'pg'],
+                activeEdges: [
+                    ['homeowner', 'gateway'], ['gateway', 'collect'], 
+                    ['collect', 'pricing'], ['collect', 'pg']
+                ]
+            },
+            {
+                title: "Step 3: Pickup Request",
+                desc: "Collection Service publishes a 'collection_ready' event to Kafka, triggering the Assignment Service.",
+                activeNodes: ['collect', 'kafka', 'pickup'],
+                activeEdges: [
+                    ['collect', 'kafka'], ['kafka', 'pickup']
+                ]
+            },
+            {
+                title: "Step 4: Agent Assignment",
+                desc: "Assignment Service uses Route Optimization to find an agent, pushing a notification to the Agent App.",
+                activeNodes: ['pickup', 'route', 'notif', 'agent'],
+                activeEdges: [
+                    ['pickup', 'route'], ['pickup', 'notif'], ['notif', 'agent']
+                ]
+            },
+            {
+                title: "Step 5: Agent Verification",
+                desc: "Agent verifies items at the door. Proof photos go to S3, and Recycler Hub inventory is updated.",
+                activeNodes: ['agent', 'verify', 's3', 'hub'],
+                activeEdges: [
+                    ['agent', 'verify'], ['verify', 's3'], ['verify', 'hub']
+                ]
+            },
+            {
+                title: "Step 6: Payment Trigger",
+                desc: "Verification completes, triggering Payment Service to send funds via Gateway and notify Homeowner.",
+                activeNodes: ['verify', 'payment', 'pay_gw', 'homeowner'],
+                activeEdges: [
+                    ['verify', 'payment'], ['payment', 'pay_gw'], ['payment', 'homeowner']
+                ]
+            },
+            {
+                title: "Step 7: Analytics & Fraud Detection",
+                desc: "Kafka streams the transaction to Analytics/Fraud engines, instantly updating the Admin Dashboard.",
+                activeNodes: ['kafka', 'analytics', 'admin'],
+                activeEdges: [
+                    ['kafka', 'analytics'], ['analytics', 'admin']
+                ]
+            }
+        ];
+
+        let currentStep = 0;
+
+        // Initialize Nodes
+        function initNodes() {
+            const container = document.getElementById('nodes-container');
+            nodes.forEach(node => {
+                const el = document.createElement('div');
+                el.className = 'node';
+                el.id = `node-${node.id}`;
+                el.innerText = node.label;
+                el.style.left = `${node.x}%`;
+                el.style.top = `${node.y}%`;
+                container.appendChild(el);
+            });
+        }
+
+        // Draw SVG Edges connecting active nodes
+        function drawEdges() {
+            const svg = document.getElementById('edges-container');
+            const diagram = document.getElementById('diagram');
+            const dRect = diagram.getBoundingClientRect();
+            
+            svg.innerHTML = ''; // clear existing edges
+            
+            const stepData = steps[currentStep];
+            
+            stepData.activeEdges.forEach(edge => {
+                const source = document.getElementById(`node-${edge[0]}`);
+                const target = document.getElementById(`node-${edge[1]}`);
+                
+                if (source && target) {
+                    const sRect = source.getBoundingClientRect();
+                    const tRect = target.getBoundingClientRect();
+                    
+                    // Calculate centers relative to the diagram container
+                    const sx = sRect.left - dRect.left + sRect.width / 2;
+                    const sy = sRect.top - dRect.top + sRect.height / 2;
+                    const tx = tRect.left - dRect.left + tRect.width / 2;
+                    const ty = tRect.top - dRect.top + tRect.height / 2;
+
+                    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+                    line.setAttribute("x1", sx);
+                    line.setAttribute("y1", sy);
+                    line.setAttribute("x2", tx);
+                    line.setAttribute("y2", ty);
+                    line.setAttribute("class", "flow-line");
+                    line.setAttribute("marker-end", "url(#arrow)");
+                    
+                    svg.appendChild(line);
+                }
+            });
+        }
+
+        // Apply Step Logic
+        function renderStep() {
+            const stepData = steps[currentStep];
+            
+            // Update Text
+            document.getElementById('step-title').innerText = stepData.title;
+            document.getElementById('step-desc').innerText = stepData.desc;
+
+            // Update Nodes
+            document.querySelectorAll('.node').forEach(el => el.classList.remove('active'));
+            stepData.activeNodes.forEach(nodeId => {
+                document.getElementById(`node-${nodeId}`).classList.add('active');
+            });
+
+            // Update Buttons
+            document.getElementById('btn-prev').disabled = currentStep === 0;
+            document.getElementById('btn-next').disabled = currentStep === steps.length - 1;
+
+            // Draw Lines
+            drawEdges();
+        }
+
+        function changeStep(dir) {
+            currentStep += dir;
+            if (currentStep < 0) currentStep = 0;
+            if (currentStep >= steps.length) currentStep = steps.length - 1;
+            renderStep();
+        }
+
+        // Initialize and handle window resize for SVG line accuracy
+        window.onload = () => {
+            initNodes();
+            renderStep();
+            window.addEventListener('resize', drawEdges);
+        };
+    </script>
+</body>
+</html>
